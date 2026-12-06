@@ -7,7 +7,9 @@ import android.content.Intent
 
 object Planer {
     const val EXTRA_ID = "de.allrounder.app.ID"
+    const val RUECKFRAGE = "de.allrounder.app.RUECKFRAGE"
     private const val UNGENAU_FENSTER = 10 * 60_000L
+    const val RUECKFRAGE_NACH = 30 * 60_000L
 
     fun planen(ctx: Context, v: Verabredung, grund: String = "geplant") {
         val am = ctx.getSystemService(AlarmManager::class.java)
@@ -24,14 +26,34 @@ object Planer {
         }
     }
 
+    /** Freiwillige Rückfrage „Hat es geholfen?“. Darf ungenau kommen. */
+    fun rueckfragePlanen(ctx: Context, v: Verabredung) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val zeitpunkt = System.currentTimeMillis() + RUECKFRAGE_NACH
+        am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zeitpunkt, rueckfrageIntent(ctx, v.id))
+        Speicher.log(ctx, v.id, "Rückfrage für etwa ${Zeit.text(zeitpunkt)} vorgemerkt")
+    }
+
     fun abbrechen(ctx: Context, id: Int) {
-        ctx.getSystemService(AlarmManager::class.java).cancel(weckerIntent(ctx, id))
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        am.cancel(weckerIntent(ctx, id))
+        am.cancel(rueckfrageIntent(ctx, id))
     }
 
     private fun weckerIntent(ctx: Context, id: Int): PendingIntent {
         val intent = Intent(ctx, AlarmEmpfaenger::class.java).putExtra(EXTRA_ID, id)
         return PendingIntent.getBroadcast(
             ctx, id * 10, intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+    }
+
+    private fun rueckfrageIntent(ctx: Context, id: Int): PendingIntent {
+        val intent = Intent(ctx, AlarmEmpfaenger::class.java)
+            .setAction(RUECKFRAGE)
+            .putExtra(EXTRA_ID, id)
+        return PendingIntent.getBroadcast(
+            ctx, Hinweis.code(id, 10), intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
     }

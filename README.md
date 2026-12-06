@@ -1,8 +1,19 @@
 # Allrounder-App
 
-Alltags-Assistent. Aktueller Stand: **technischer Durchstich**.
+Alltags-Assistent. Aktueller Stand: **Version 0.2**, zum Ausprobieren im Alltag mit kleinen, harmlosen Dingen.
 
-## Was der Durchstich prüft
+## Neu in Version 0.2
+
+- **Anders** zeigt echte Vorschläge statt Platzhaltern, aus einer festen Liste ohne KI:
+  kleiner, hingehen, klarer, angenehmer, bereitlegen. Nach zwei Vorschlägen hört „Anders“ auf.
+- **Nicht jetzt** beendet die Hilfe sofort. Danach kommt eine leise, freiwillige Nachfrage:
+  „In 1 Std.“, „Heute nicht“ oder „Nicht mehr“. Sie verschwindet nach 30 Minuten von selbst.
+- **Fange an** führt nach etwa 30 Minuten zu einer leisen Rückfrage: Geholfen, Teilweise, Nicht geholfen.
+  Überspringen ist in Ordnung, keine Antwort zählt als unbekannt.
+- Zeitknöpfe für den Alltag: in 30 Minuten, in 1 Stunde, Uhrzeit wählen. Die Testknöpfe bleiben.
+- Bilanz der Rückmeldungen in der App.
+
+## Was der Durchstich (Version 0.1) geprüft hat
 
 Nur eine Frage: Kommt eine vorab verabredete Benachrichtigung zur geplanten Zeit auf Handy und Uhr an, und wird die Antwort gespeichert?
 

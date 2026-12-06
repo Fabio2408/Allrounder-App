@@ -59,7 +59,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: app-${{ github.run_number }}
-          name: Allrounder fürs Handy (Version 0.1.${{ github.run_number }})
-          body: Technischer Durchstich. Installation direkt auf dem Handy, siehe README.
+          name: Allrounder fürs Handy (Version 0.2.${{ github.run_number }})
+          body: Version 0.2 zum Ausprobieren im Alltag. Installation direkt auf dem Handy, siehe README.
           files: allrounder.apk
           make_latest: true

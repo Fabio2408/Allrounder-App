@@ -14,6 +14,7 @@ data class Verabredung(
     val geplantFuer: Long,
     var status: String,
     var alternativen: Int,
+    var rueckmeldung: String = "",
 )
 
 object Status {
@@ -22,8 +23,16 @@ object Status {
     const val FANGE_AN = "Fange an (Absicht)"
     const val ANDERS = "Anders"
     const val NICHT_JETZT = "Nicht jetzt"
+    const val HEUTE_NICHT = "heute nicht"
+    const val NICHT_MEHR = "nicht mehr verfolgt"
     const val WEGGEWISCHT = "weggewischt"
     const val VERPASST = "unbekannt (verpasst)"
+}
+
+object Rueckmeldung {
+    const val GEHOLFEN = "geholfen"
+    const val TEILWEISE = "teilweise"
+    const val NICHT_GEHOLFEN = "nicht geholfen"
 }
 
 object Zeit {
@@ -61,6 +70,7 @@ object Speicher {
                     geplantFuer = o.getLong("geplantFuer"),
                     status = o.getString("status"),
                     alternativen = o.optInt("alternativen", 0),
+                    rueckmeldung = o.optString("rueckmeldung", ""),
                 )
             )
         }
@@ -84,6 +94,7 @@ object Speicher {
                     .put("geplantFuer", e.geplantFuer)
                     .put("status", e.status)
                     .put("alternativen", e.alternativen)
+                    .put("rueckmeldung", e.rueckmeldung)
             )
         }
         prefs(ctx).edit().putString(VERABREDUNGEN, arr.toString()).commit()

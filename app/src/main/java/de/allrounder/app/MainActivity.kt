@@ -21,14 +21,15 @@ import android.widget.Toast
 import java.util.Calendar
 
 /**
- * Durchstich: Prüft nur, ob eine verabredete Benachrichtigung auf Handy und Uhr ankommt
- * und ob die Antwort gespeichert wird. Ob die Hilfe hilft, prüft er nicht.
+ * Version 0.2: Verabredungen für den Alltag ausprobieren.
+ * In einem guten Moment festlegen, wann welche erste Handlung kommt.
  */
 class MainActivity : Activity() {
 
     private lateinit var einstellungen: TextView
     private lateinit var eingabe: EditText
     private lateinit var liste: TextView
+    private lateinit var bilanz: TextView
     private lateinit var protokoll: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,11 +42,12 @@ class MainActivity : Activity() {
             setPadding(abstand, abstand, abstand, abstand)
         }
 
-        inhalt.addView(text("Allrounder – Durchstich", 22f, fett = true))
+        inhalt.addView(text("Allrounder · Version 0.2", 22f, fett = true))
         inhalt.addView(
             text(
-                "Prüft nur: Kommt eine verabredete Benachrichtigung auf Handy und Uhr an, " +
-                    "und wird die Antwort gespeichert? Ob die Hilfe hilft, prüft er nicht.",
+                "Leg in einem guten Moment fest, wann du womit anfangen willst. " +
+                    "Zur Zeit kommt ein Hinweis mit „Fange an“, „Anders“ und „Nicht jetzt“. " +
+                    "Nur für kleine Dinge ausprobieren, die du selbst wählst.",
                 14f
             )
         )
@@ -72,16 +74,20 @@ class MainActivity : Activity() {
 
         inhalt.addView(ueberschrift("2. Verabredung", abstand))
         eingabe = EditText(this).apply {
-            setText("Testnachricht 1")
-            hint = "Erste Handlung"
+            hint = "Erste Handlung, z. B. Wäschekorb ins Bad tragen"
         }
         inhalt.addView(eingabe)
-        inhalt.addView(knopf("Jetzt sofort zeigen") { neu(System.currentTimeMillis(), sofort = true) })
-        inhalt.addView(knopf("In 1 Minute") { neu(System.currentTimeMillis() + 60_000L) })
-        inhalt.addView(knopf("In 5 Minuten") { neu(System.currentTimeMillis() + 5 * 60_000L) })
+        inhalt.addView(knopf("In 30 Minuten") { neu(System.currentTimeMillis() + 30 * 60_000L) })
+        inhalt.addView(knopf("In 1 Stunde") { neu(System.currentTimeMillis() + 60 * 60_000L) })
         inhalt.addView(knopf("Uhrzeit wählen") { uhrzeitWaehlen() })
+        inhalt.addView(knopf("Test: sofort zeigen") { neu(System.currentTimeMillis(), sofort = true) })
+        inhalt.addView(knopf("Test: in 1 Minute") { neu(System.currentTimeMillis() + 60_000L) })
         liste = text("", 14f)
         inhalt.addView(liste)
+
+        inhalt.addView(ueberschrift("Rückmeldungen", abstand))
+        bilanz = text("", 14f)
+        inhalt.addView(bilanz)
 
         inhalt.addView(ueberschrift("3. Protokoll", abstand))
         inhalt.addView(knopf("Aktualisieren") { aktualisieren() })
@@ -158,12 +164,22 @@ class MainActivity : Activity() {
             zeile("Von Akku-Optimierung ausgenommen", pm.isIgnoringBatteryOptimizations(packageName)),
         ).joinToString("\n")
 
-        val verabredungen = Speicher.alle(this).sortedByDescending { it.geplantFuer }.take(10)
+        val alle = Speicher.alle(this)
+        val verabredungen = alle.sortedByDescending { it.geplantFuer }.take(10)
         liste.text = if (verabredungen.isEmpty()) {
             "Noch keine Verabredung."
         } else {
-            verabredungen.joinToString("\n") { "#${it.id}  ${Zeit.text(it.geplantFuer)}  ${it.status}  · ${it.text}" }
+            verabredungen.joinToString("\n") {
+                val rueck = if (it.rueckmeldung.isEmpty()) "" else "  · ${it.rueckmeldung}"
+                "#${it.id}  ${Zeit.text(it.geplantFuer)}  ${it.status}$rueck  · ${it.text}"
+            }
         }
+        fun anzahl(wert: String) = alle.count { it.rueckmeldung == wert }
+        val ohne = alle.count { it.status == Status.FANGE_AN && it.rueckmeldung.isEmpty() }
+        bilanz.text = "Geholfen: ${anzahl(Rueckmeldung.GEHOLFEN)} · Teilweise: ${anzahl(Rueckmeldung.TEILWEISE)} · " +
+            "Nicht geholfen: ${anzahl(Rueckmeldung.NICHT_GEHOLFEN)}\n" +
+            "„Fange an“ ohne Rückmeldung: $ohne (zählt als unbekannt)\n" +
+            "Nicht jetzt: ${alle.count { it.status == Status.NICHT_JETZT || it.status == Status.HEUTE_NICHT || it.status == Status.NICHT_MEHR }}"
         protokoll.text = Speicher.protokollText(this).ifEmpty { "Noch keine Einträge." }
     }
 
@@ -182,6 +198,8 @@ class MainActivity : Activity() {
                 for (v in Speicher.alle(this)) {
                     Planer.abbrechen(this, v.id)
                     Hinweis.entfernen(this, v.id)
+                    Hinweis.entfernen(this, Hinweis.nachfrageId(v.id))
+                    Hinweis.entfernen(this, Hinweis.rueckfrageId(v.id))
                 }
                 Speicher.allesLoeschen(this)
                 aktualisieren()

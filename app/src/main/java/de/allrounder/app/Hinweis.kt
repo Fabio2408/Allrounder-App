@@ -9,21 +9,54 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 
 /**
- * Die Benachrichtigung mit höchstens drei Antworten.
- * Die Uhr zeigt sie automatisch mit an (Weiterleitung durch das System).
+ * Benachrichtigungen mit höchstens drei Antworten (mehr zeigt Android nicht).
+ * Die Uhr zeigt sie automatisch mit an, wenn das Handy gerade nicht benutzt wird.
  */
 object Hinweis {
     const val KANAL = "verabredungen"
+    const val KANAL_LEISE = "nachfragen"
+
     const val FANGE_AN = "de.allrounder.app.FANGE_AN"
     const val ANDERS = "de.allrounder.app.ANDERS"
     const val NICHT_JETZT = "de.allrounder.app.NICHT_JETZT"
     const val WEGGEWISCHT = "de.allrounder.app.WEGGEWISCHT"
+    const val SPAETER = "de.allrounder.app.SPAETER"
+    const val HEUTE_NICHT = "de.allrounder.app.HEUTE_NICHT"
+    const val NICHT_MEHR = "de.allrounder.app.NICHT_MEHR"
+    const val GEHOLFEN = "de.allrounder.app.GEHOLFEN"
+    const val TEILWEISE = "de.allrounder.app.TEILWEISE"
+    const val NICHT_GEHOLFEN = "de.allrounder.app.NICHT_GEHOLFEN"
 
-    /** Platzhalter für den Durchstich. Echte Vorschläge kommen später. */
-    val ALTERNATIVEN = listOf(
-        "Platzhalter-Alternative 1",
-        "Platzhalter-Alternative 2",
+    /** Nach so vielen Alternativen hört „Anders“ auf. */
+    const val MAX_ALTERNATIVEN = 2
+
+    private const val NACHFRAGE_DAUER = 30 * 60_000L
+    private const val RUECKFRAGE_DAUER = 2 * 60 * 60_000L
+
+    /**
+     * Feste Vorschläge ohne KI, je eine andere Strategie.
+     * %s ist die verabredete erste Handlung.
+     */
+    private val STRATEGIEN = listOf(
+        "Kleiner: Nur 2 Minuten „%s“. Danach darfst du aufhören.",
+        "Hingehen: Geh nur zu dem Ort oder Ding für „%s“. Mehr nicht.",
+        "Klarer: Schreib in einem Satz auf, was bei „%s“ der erste Handgriff ist.",
+        "Angenehmer: Mach Musik an, die du magst, und fang dann mit „%s“ an.",
+        "Bereitlegen: Leg nur hin, was du für „%s“ brauchst.",
     )
+
+    /** Hauptbenachrichtigung nutzt die Verabredungs-ID, Nachfragen eigene Bereiche. */
+    fun nachfrageId(id: Int) = 100_000 + id
+    fun rueckfrageId(id: Int) = 200_000 + id
+
+    /** Eindeutige Request-Codes, getrennt von den Codes aus Version 0.1. */
+    fun code(id: Int, nr: Int) = 1_000_000 + id * 20 + nr
+
+    fun vorschlag(v: Verabredung): String {
+        if (v.alternativen !in 1..MAX_ALTERNATIVEN) return v.text
+        val index = (v.id + v.alternativen - 1) % STRATEGIEN.size
+        return STRATEGIEN[index].format(v.text)
+    }
 
     fun kanalAnlegen(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
@@ -32,12 +65,17 @@ object Hinweis {
             kanal.description = "Vorab verabredete Hinweise"
             nm.createNotificationChannel(kanal)
         }
+        if (nm.getNotificationChannel(KANAL_LEISE) == null) {
+            val leise = NotificationChannel(KANAL_LEISE, "Leise Nachfragen", NotificationManager.IMPORTANCE_LOW)
+            leise.description = "Freiwillige Nachfragen ohne Ton, verschwinden von selbst"
+            nm.createNotificationChannel(leise)
+        }
     }
 
     fun zeigen(ctx: Context, v: Verabredung, verspaetet: Boolean = false) {
         kanalAnlegen(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        val text = if (v.alternativen in 1..ALTERNATIVEN.size) ALTERNATIVEN[v.alternativen - 1] else v.text
+        val text = vorschlag(v)
         val titel = if (verspaetet) "Verabredung (verspätet)" else "Verabredung"
 
         val builder = Notification.Builder(ctx, KANAL)
@@ -49,7 +87,7 @@ object Hinweis {
             .setContentIntent(appOeffnen(ctx))
             .setDeleteIntent(aktion(ctx, v.id, WEGGEWISCHT, 4))
             .addAction(knopf(ctx, v.id, FANGE_AN, "Fange an", 1))
-        if (v.alternativen < ALTERNATIVEN.size) {
+        if (v.alternativen < MAX_ALTERNATIVEN) {
             builder.addAction(knopf(ctx, v.id, ANDERS, "Anders", 2))
         }
         builder.addAction(knopf(ctx, v.id, NICHT_JETZT, "Nicht jetzt", 3))
@@ -69,8 +107,48 @@ object Hinweis {
         }
     }
 
-    fun entfernen(ctx: Context, id: Int) {
-        ctx.getSystemService(NotificationManager::class.java).cancel(id)
+    /** Nach „Nicht jetzt“: leise, freiwillig, verschwindet nach 30 Minuten von selbst. */
+    fun nichtJetztNachfrage(ctx: Context, v: Verabredung) {
+        kanalAnlegen(ctx)
+        val builder = Notification.Builder(ctx, KANAL_LEISE)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle("Hilfe beendet")
+            .setContentText("Wenn du magst: Wie geht es mit „${v.text}“ weiter?")
+            .setStyle(Notification.BigTextStyle().bigText("Wenn du magst: Wie geht es mit „${v.text}“ weiter? Du musst nichts entscheiden."))
+            .setAutoCancel(true)
+            .setTimeoutAfter(NACHFRAGE_DAUER)
+            .addAction(knopf(ctx, v.id, SPAETER, "In 1 Std.", 5))
+            .addAction(knopf(ctx, v.id, HEUTE_NICHT, "Heute nicht", 6))
+            .addAction(knopf(ctx, v.id, NICHT_MEHR, "Nicht mehr", 7))
+        senden(ctx, nachfrageId(v.id), builder)
+    }
+
+    /** Nach „Fange an“: leise Rückfrage, überspringbar, verschwindet nach 2 Stunden. */
+    fun rueckfrageZeigen(ctx: Context, v: Verabredung) {
+        kanalAnlegen(ctx)
+        val builder = Notification.Builder(ctx, KANAL_LEISE)
+            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setContentTitle("Kurze Rückfrage, freiwillig")
+            .setContentText("Hat die Verabredung „${v.text}“ geholfen?")
+            .setStyle(Notification.BigTextStyle().bigText("Hat die Verabredung „${v.text}“ geholfen? Überspringen ist in Ordnung."))
+            .setAutoCancel(true)
+            .setTimeoutAfter(RUECKFRAGE_DAUER)
+            .addAction(knopf(ctx, v.id, GEHOLFEN, "Geholfen", 11))
+            .addAction(knopf(ctx, v.id, TEILWEISE, "Teilweise", 12))
+            .addAction(knopf(ctx, v.id, NICHT_GEHOLFEN, "Nicht geholfen", 13))
+        senden(ctx, rueckfrageId(v.id), builder)
+    }
+
+    fun entfernen(ctx: Context, benachrichtigungsId: Int) {
+        ctx.getSystemService(NotificationManager::class.java).cancel(benachrichtigungsId)
+    }
+
+    private fun senden(ctx: Context, benachrichtigungsId: Int, builder: Notification.Builder) {
+        try {
+            ctx.getSystemService(NotificationManager::class.java).notify(benachrichtigungsId, builder.build())
+        } catch (e: SecurityException) {
+            // Ohne Berechtigung entfällt die freiwillige Nachfrage einfach.
+        }
     }
 
     private fun knopf(ctx: Context, id: Int, was: String, beschriftung: String, nr: Int): Notification.Action =
@@ -84,8 +162,9 @@ object Hinweis {
         val intent = Intent(ctx, AktionEmpfaenger::class.java)
             .setAction(was)
             .putExtra(Planer.EXTRA_ID, id)
+        val requestCode = if (nr <= 4) id * 10 + nr else code(id, nr)
         return PendingIntent.getBroadcast(
-            ctx, id * 10 + nr, intent,
+            ctx, requestCode, intent,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
     }
