@@ -16,13 +16,19 @@ Ob die Hilfe im Alltag hilft, prüft er nicht.
 
 Alle Daten bleiben auf dem Handy. Die App hat keine Internet-Berechtigung.
 
-## Installieren
+## Installieren (direkt auf dem Handy)
 
-1. Neueste APK laden: [allrounder-durchstich.apk](https://github.com/Fabio2408/Allrounder-App/releases/latest/download/allrounder-durchstich.apk)
-2. Mit Bugjaeger oder dem Dateimanager installieren.
+1. Auf dem Handy die neueste APK laden: [allrounder.apk](https://github.com/Fabio2408/Allrounder-App/releases/latest/download/allrounder.apk)
+2. Die geladene Datei antippen. Beim ersten Mal dem Browser erlauben, unbekannte Apps zu installieren.
 3. In der App unter „1. Einstellungen“ alle drei Punkte auf ✓ bringen.
 
 Die Uhr braucht keine eigene App. Android leitet die Benachrichtigungen automatisch weiter.
+
+## Signatur
+
+Wie bei HG6 Puls: Signiert wird mit einem festen Schlüssel aus dem Actions-Secret `ALLROUNDER_KEYSTORE`
+(Base64 einer PKCS12-Datei), damit Updates ohne Deinstallation gehen.
+Fehlt das Secret, entsteht nur ein Testbau ohne Download.
 
 ## Technischer Erfolg heißt
 

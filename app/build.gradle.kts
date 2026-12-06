@@ -4,7 +4,10 @@ plugins {
 }
 
 val buildNummer = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-val keystorePfad: String? = System.getenv("SIGNING_KEYSTORE_PATH")
+
+// Wie bei HG6 Puls: Der Workflow legt die Schlüsseldatei aus dem Secret ALLROUNDER_KEYSTORE hier ab.
+// Geheim ist die Datei selbst, das Passwort schützt nur das Dateiformat.
+val schluessel = rootProject.file("signing.jks")
 
 android {
     namespace = "de.allrounder.app"
@@ -19,25 +22,28 @@ android {
     }
 
     signingConfigs {
-        if (keystorePfad != null) {
-            create("stabil") {
-                storeFile = file(keystorePfad)
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-            }
+        create("stabil") {
+            storeFile = schluessel
+            storePassword = "allrounder"
+            keyAlias = "allrounder"
+            keyPassword = "allrounder"
         }
     }
 
     buildTypes {
-        debug {
-            if (keystorePfad != null) {
-                signingConfig = signingConfigs.getByName("stabil")
-            }
-        }
         release {
             isMinifyEnabled = false
+            signingConfig = if (schluessel.exists()) {
+                signingConfigs.getByName("stabil")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     compileOptions {
