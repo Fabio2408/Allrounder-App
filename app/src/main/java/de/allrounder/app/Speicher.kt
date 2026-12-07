@@ -87,6 +87,16 @@ object Speicher {
         val liste = alle(ctx)
         val index = liste.indexOfFirst { it.id == v.id }
         if (index >= 0) liste[index] = v else liste.add(v)
+        schreiben(ctx, liste)
+    }
+
+    @Synchronized
+    fun entfernen(ctx: Context, id: Int) {
+        schreiben(ctx, alle(ctx).filter { it.id != id })
+    }
+
+    @Synchronized
+    private fun schreiben(ctx: Context, liste: List<Verabredung>) {
         val arr = JSONArray()
         for (e in liste) {
             arr.put(

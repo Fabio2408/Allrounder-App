@@ -12,6 +12,8 @@ Alltags-Assistent. Aktueller Stand: **Version 0.2**, zum Ausprobieren im Alltag 
   Überspringen ist in Ordnung, keine Antwort zählt als unbekannt.
 - Zeitknöpfe für den Alltag: in 30 Minuten, in 1 Stunde, Uhrzeit wählen. Die Testknöpfe bleiben.
 - Bilanz der Rückmeldungen in der App.
+- Verabredung antippen: Text ändern, Zeit ändern oder löschen (ab 0.2.7).
+- Vor der Wecker-Erlaubnis geplante Verabredungen werden automatisch auf exakt umgestellt (ab 0.2.6).
 
 ## Was der Durchstich (Version 0.1) geprüft hat
 

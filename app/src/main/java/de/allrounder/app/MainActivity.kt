@@ -28,15 +28,16 @@ class MainActivity : Activity() {
 
     private lateinit var einstellungen: TextView
     private lateinit var eingabe: EditText
-    private lateinit var liste: TextView
+    private lateinit var liste: LinearLayout
     private lateinit var bilanz: TextView
     private lateinit var protokoll: TextView
+    private var abstand = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Hinweis.kanalAnlegen(this)
 
-        val abstand = (16 * resources.displayMetrics.density).toInt()
+        abstand = (16 * resources.displayMetrics.density).toInt()
         val inhalt = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(abstand, abstand, abstand, abstand)
@@ -82,7 +83,9 @@ class MainActivity : Activity() {
         inhalt.addView(knopf("Uhrzeit wählen") { uhrzeitWaehlen() })
         inhalt.addView(knopf("Test: sofort zeigen") { neu(System.currentTimeMillis(), sofort = true) })
         inhalt.addView(knopf("Test: in 1 Minute") { neu(System.currentTimeMillis() + 60_000L) })
-        liste = text("", 14f)
+        inhalt.addView(ueberschrift("Deine Verabredungen", abstand))
+        inhalt.addView(text("Antippen, um Text oder Zeit zu ändern oder zu löschen.", 13f))
+        liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         inhalt.addView(liste)
 
         inhalt.addView(ueberschrift("Rückmeldungen", abstand))
@@ -171,14 +174,19 @@ class MainActivity : Activity() {
         ).joinToString("\n")
 
         val alle = Speicher.alle(this)
-        val verabredungen = alle.sortedByDescending { it.geplantFuer }.take(10)
-        liste.text = if (verabredungen.isEmpty()) {
-            "Noch keine Verabredung."
-        } else {
-            verabredungen.joinToString("\n") {
-                val rueck = if (it.rueckmeldung.isEmpty()) "" else "  · ${it.rueckmeldung}"
-                "#${it.id}  ${Zeit.text(it.geplantFuer)}  ${it.status}$rueck  · ${it.text}"
+        val verabredungen = alle.sortedByDescending { it.geplantFuer }.take(15)
+        liste.removeAllViews()
+        if (verabredungen.isEmpty()) {
+            liste.addView(text("Noch keine Verabredung.", 14f))
+        }
+        for (v in verabredungen) {
+            val rueck = if (v.rueckmeldung.isEmpty()) "" else "  · ${v.rueckmeldung}"
+            val zeile = text("${Zeit.text(v.geplantFuer)}  ${v.status}$rueck\n${v.text}  ›", 15f).apply {
+                setPadding(0, abstand / 2, 0, abstand / 2)
+                setBackgroundResource(android.R.drawable.list_selector_background)
+                setOnClickListener { bearbeiten(v) }
             }
+            liste.addView(zeile)
         }
         fun anzahl(wert: String) = alle.count { it.rueckmeldung == wert }
         val ohne = alle.count { it.status == Status.FANGE_AN && it.rueckmeldung.isEmpty() }
@@ -187,6 +195,83 @@ class MainActivity : Activity() {
             "„Fange an“ ohne Rückmeldung: $ohne (zählt als unbekannt)\n" +
             "Nicht jetzt: ${alle.count { it.status == Status.NICHT_JETZT || it.status == Status.HEUTE_NICHT || it.status == Status.NICHT_MEHR }}"
         protokoll.text = Speicher.protokollText(this).ifEmpty { "Noch keine Einträge." }
+    }
+
+    private fun bearbeiten(v: Verabredung) {
+        AlertDialog.Builder(this)
+            .setTitle(v.text)
+            .setItems(arrayOf("Text ändern", "Zeit ändern", "Löschen")) { _, auswahl ->
+                when (auswahl) {
+                    0 -> textAendern(v)
+                    1 -> zeitAendern(v)
+                    2 -> eintragLoeschen(v)
+                }
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun textAendern(v: Verabredung) {
+        val feld = EditText(this).apply {
+            setText(v.text)
+            setSelection(v.text.length)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Text ändern")
+            .setView(feld)
+            .setPositiveButton("Speichern") { _, _ ->
+                val neu = feld.text.toString().trim()
+                if (neu.isNotEmpty() && neu != v.text) {
+                    Speicher.sichern(this, v.copy(text = neu))
+                    Speicher.log(this, v.id, "Text geändert: \"${v.text}\" → \"$neu\"")
+                    aktualisieren()
+                }
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
+    }
+
+    private fun zeitAendern(v: Verabredung) {
+        val bisher = Calendar.getInstance().apply { timeInMillis = v.geplantFuer }
+        TimePickerDialog(
+            this,
+            { _, stunde, minute ->
+                val ziel = Calendar.getInstance().apply {
+                    set(Calendar.HOUR_OF_DAY, stunde)
+                    set(Calendar.MINUTE, minute)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                    if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+                }
+                Planer.abbrechen(this, v.id)
+                Hinweis.entfernen(this, v.id)
+                Hinweis.entfernen(this, Hinweis.nachfrageId(v.id))
+                val neu = v.copy(geplantFuer = ziel.timeInMillis, status = Status.GEPLANT, alternativen = 0)
+                Speicher.sichern(this, neu)
+                Planer.planen(this, neu, "Zeit geändert, neu geplant")
+                Toast.makeText(this, "Neu geplant für ${Zeit.text(neu.geplantFuer)}", Toast.LENGTH_SHORT).show()
+                aktualisieren()
+            },
+            bisher.get(Calendar.HOUR_OF_DAY),
+            bisher.get(Calendar.MINUTE),
+            true
+        ).show()
+    }
+
+    private fun eintragLoeschen(v: Verabredung) {
+        AlertDialog.Builder(this)
+            .setMessage("„${v.text}“ löschen?")
+            .setPositiveButton("Löschen") { _, _ ->
+                Planer.abbrechen(this, v.id)
+                Hinweis.entfernen(this, v.id)
+                Hinweis.entfernen(this, Hinweis.nachfrageId(v.id))
+                Hinweis.entfernen(this, Hinweis.rueckfrageId(v.id))
+                Speicher.entfernen(this, v.id)
+                Speicher.log(this, v.id, "gelöscht: \"${v.text}\"")
+                aktualisieren()
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
     }
 
     private fun teilen() {
