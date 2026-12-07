@@ -9,7 +9,7 @@
         android:allowBackup="false"
         android:icon="@android:drawable/ic_popup_reminder"
         android:label="Allrounder"
-        android:theme="@android:style/Theme.DeviceDefault.DayNight">
+        android:theme="@style/Thema">
 
         <activity
             android:name=".MainActivity"

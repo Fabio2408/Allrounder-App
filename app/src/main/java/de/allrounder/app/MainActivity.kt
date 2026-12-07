@@ -16,6 +16,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.view.WindowInsets
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Calendar
@@ -137,7 +138,17 @@ class MainActivity : Activity() {
         }
         inhalt.addView(protokoll)
 
-        setContentView(ScrollView(this).apply { addView(inhalt) })
+        val rahmen = ScrollView(this).apply { addView(inhalt) }
+        // Android 15+ zeichnet bis an den Rand: Abstand für Statusleiste, Kamera-Aussparung,
+        // Navigationsleiste und Tastatur selbst einhalten, sonst ist oben und unten etwas verdeckt.
+        rahmen.setOnApplyWindowInsetsListener { v, insets ->
+            val r = insets.getInsets(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime()
+            )
+            v.setPadding(r.left, r.top, r.right, r.bottom)
+            WindowInsets.CONSUMED
+        }
+        setContentView(rahmen)
         if (savedInstanceState == null) verknuepfungAusfuehren(intent)
     }
 
