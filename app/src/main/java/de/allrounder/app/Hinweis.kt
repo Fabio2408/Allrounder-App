@@ -72,11 +72,15 @@ object Hinweis {
         }
     }
 
-    fun zeigen(ctx: Context, v: Verabredung, verspaetet: Boolean = false) {
+    fun zeigen(ctx: Context, v: Verabredung, verspaetet: Boolean = false, erinnerung: Int = 0, von: Int = 0) {
         kanalAnlegen(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val text = vorschlag(v)
-        val titel = if (verspaetet) "Verabredung (verspätet)" else "Verabredung"
+        val titel = when {
+            erinnerung > 0 -> "Erinnerung $erinnerung von $von"
+            verspaetet -> "Verabredung (verspätet)"
+            else -> "Verabredung"
+        }
 
         val builder = Notification.Builder(ctx, KANAL)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)

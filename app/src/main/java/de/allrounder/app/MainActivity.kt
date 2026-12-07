@@ -21,7 +21,7 @@ import android.widget.Toast
 import java.util.Calendar
 
 /**
- * Version 0.2: Verabredungen für den Alltag ausprobieren.
+ * Version 0.3: Verabredungen für den Alltag, mit begrenzter Erinnerung ohne Reaktion.
  * In einem guten Moment festlegen, wann welche erste Handlung kommt.
  */
 class MainActivity : Activity() {
@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private lateinit var liste: LinearLayout
     private lateinit var bilanz: TextView
     private lateinit var protokoll: TextView
+    private lateinit var wiederholungKnopf: Button
     private var abstand = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,7 +44,7 @@ class MainActivity : Activity() {
             setPadding(abstand, abstand, abstand, abstand)
         }
 
-        inhalt.addView(text("Allrounder · Version 0.2", 22f, fett = true))
+        inhalt.addView(text("Allrounder · Version 0.3", 22f, fett = true))
         inhalt.addView(
             text(
                 "Leg in einem guten Moment fest, wann du womit anfangen willst. " +
@@ -65,6 +66,8 @@ class MainActivity : Activity() {
         inhalt.addView(knopf("Akku-Optimierung: App ausnehmen") {
             oeffne(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         })
+        wiederholungKnopf = knopf("") { wiederholungWaehlen() }
+        inhalt.addView(wiederholungKnopf)
         inhalt.addView(
             text(
                 "Samsung zusätzlich: Einstellungen › Akku › Hintergrundnutzungslimits › Nie schlafende Apps › Allrounder. " +
@@ -131,6 +134,7 @@ class MainActivity : Activity() {
             Speicher.sichern(this, v)
             Speicher.log(this, v.id, "sofort gezeigt (Test ohne Wecker)")
             Hinweis.zeigen(this, v)
+            Planer.wiederholungNaechste(this, v)
         } else {
             Planer.planen(this, v)
             val hinweis = if (v.exakt) {
@@ -172,6 +176,9 @@ class MainActivity : Activity() {
             zeile("Exakte Wecker erlaubt", am.canScheduleExactAlarms()),
             zeile("Von Akku-Optimierung ausgenommen", pm.isIgnoringBatteryOptimizations(packageName)),
         ).joinToString("\n")
+        wiederholungKnopf.text = "Erinnern ohne Reaktion: " + wiederholungText(
+            Speicher.wiederholungAnzahl(this), Speicher.wiederholungAbstand(this)
+        )
 
         val alle = Speicher.alle(this)
         val verabredungen = alle.sortedByDescending { it.geplantFuer }.take(15)
@@ -193,8 +200,33 @@ class MainActivity : Activity() {
         bilanz.text = "Geholfen: ${anzahl(Rueckmeldung.GEHOLFEN)} · Teilweise: ${anzahl(Rueckmeldung.TEILWEISE)} · " +
             "Nicht geholfen: ${anzahl(Rueckmeldung.NICHT_GEHOLFEN)}\n" +
             "„Fange an“ ohne Rückmeldung: $ohne (zählt als unbekannt)\n" +
-            "Nicht jetzt: ${alle.count { it.status == Status.NICHT_JETZT || it.status == Status.HEUTE_NICHT || it.status == Status.NICHT_MEHR }}"
+            "Nicht jetzt: ${alle.count { it.status == Status.NICHT_JETZT || it.status == Status.HEUTE_NICHT || it.status == Status.NICHT_MEHR }}\n" +
+            "Ohne Reaktion (unbekannt): ${alle.count { it.status == Status.KEINE_REAKTION }}"
         protokoll.text = Speicher.protokollText(this).ifEmpty { "Noch keine Einträge." }
+    }
+
+    private fun wiederholungText(anzahl: Int, abstand: Int) = when (anzahl) {
+        0 -> "aus"
+        1 -> "1× nach $abstand Min."
+        else -> "$anzahl× alle $abstand Min."
+    }
+
+    private fun wiederholungWaehlen() {
+        val varianten = listOf(0 to 10, 1 to 10, 2 to 10, 3 to 10, 2 to 5, 2 to 15)
+        val beschriftungen = varianten.map { (anzahl, abstand) ->
+            wiederholungText(anzahl, abstand).replaceFirstChar { it.uppercase() } +
+                if (anzahl == 2 && abstand == 10) " (Standard)" else ""
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Erinnern, wenn keine Reaktion kommt")
+            .setItems(beschriftungen) { _, auswahl ->
+                val (anzahl, abstand) = varianten[auswahl]
+                Speicher.setzeWiederholung(this, anzahl, abstand)
+                Speicher.log(this, null, "Einstellung: Erinnern ohne Reaktion ${wiederholungText(anzahl, abstand)}")
+                aktualisieren()
+            }
+            .setNegativeButton("Abbrechen", null)
+            .show()
     }
 
     private fun bearbeiten(v: Verabredung) {
@@ -246,7 +278,7 @@ class MainActivity : Activity() {
                 Planer.abbrechen(this, v.id)
                 Hinweis.entfernen(this, v.id)
                 Hinweis.entfernen(this, Hinweis.nachfrageId(v.id))
-                val neu = v.copy(geplantFuer = ziel.timeInMillis, status = Status.GEPLANT, alternativen = 0)
+                val neu = v.copy(geplantFuer = ziel.timeInMillis, status = Status.GEPLANT, alternativen = 0, wiederholungen = 0)
                 Speicher.sichern(this, neu)
                 Planer.planen(this, neu, "Zeit geändert, neu geplant")
                 Toast.makeText(this, "Neu geplant für ${Zeit.text(neu.geplantFuer)}", Toast.LENGTH_SHORT).show()

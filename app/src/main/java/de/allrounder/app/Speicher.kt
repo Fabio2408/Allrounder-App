@@ -16,6 +16,7 @@ data class Verabredung(
     var alternativen: Int,
     var rueckmeldung: String = "",
     var exakt: Boolean = false,
+    var wiederholungen: Int = 0,
 )
 
 object Status {
@@ -28,6 +29,10 @@ object Status {
     const val NICHT_MEHR = "nicht mehr verfolgt"
     const val WEGGEWISCHT = "weggewischt"
     const val VERPASST = "unbekannt (verpasst)"
+    const val KEINE_REAKTION = "keine Reaktion (unbekannt)"
+
+    /** Noch keine Antwort: Hier darf erinnert werden. */
+    val OFFEN = setOf(AUSGELOEST, ANDERS, WEGGEWISCHT, VERPASST)
 }
 
 object Rueckmeldung {
@@ -51,6 +56,13 @@ object Speicher {
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(DATEI, Context.MODE_PRIVATE)
 
+    /** Wiederholen, wenn keine Reaktion kommt: Anzahl und Abstand in Minuten. */
+    fun wiederholungAnzahl(ctx: Context): Int = prefs(ctx).getInt("wdhAnzahl", 2)
+    fun wiederholungAbstand(ctx: Context): Int = prefs(ctx).getInt("wdhAbstand", 10)
+    fun setzeWiederholung(ctx: Context, anzahl: Int, abstand: Int) {
+        prefs(ctx).edit().putInt("wdhAnzahl", anzahl).putInt("wdhAbstand", abstand).commit()
+    }
+
     @Synchronized
     fun naechsteId(ctx: Context): Int {
         val id = prefs(ctx).getInt(NAECHSTE_ID, 1)
@@ -73,6 +85,7 @@ object Speicher {
                     alternativen = o.optInt("alternativen", 0),
                     rueckmeldung = o.optString("rueckmeldung", ""),
                     exakt = o.optBoolean("exakt", false),
+                    wiederholungen = o.optInt("wiederholungen", 0),
                 )
             )
         }
@@ -108,6 +121,7 @@ object Speicher {
                     .put("alternativen", e.alternativen)
                     .put("rueckmeldung", e.rueckmeldung)
                     .put("exakt", e.exakt)
+                    .put("wiederholungen", e.wiederholungen)
             )
         }
         prefs(ctx).edit().putString(VERABREDUNGEN, arr.toString()).commit()

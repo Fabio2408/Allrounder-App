@@ -8,6 +8,8 @@ import android.content.Intent
 object Planer {
     const val EXTRA_ID = "de.allrounder.app.ID"
     const val RUECKFRAGE = "de.allrounder.app.RUECKFRAGE"
+    const val WIEDERHOLUNG = "de.allrounder.app.WIEDERHOLUNG"
+    const val EXTRA_NR = "de.allrounder.app.NR"
     private const val UNGENAU_FENSTER = 10 * 60_000L
     const val RUECKFRAGE_NACH = 30 * 60_000L
 
@@ -49,10 +51,46 @@ object Planer {
         Speicher.log(ctx, v.id, "Rückfrage für etwa ${Zeit.text(zeitpunkt)} vorgemerkt")
     }
 
+    /**
+     * Nächste Erinnerung vormerken, falls keine Reaktion kommt.
+     * Nach der letzten Erinnerung folgt eine stille Abschlussprüfung (nr = Anzahl + 1).
+     */
+    fun wiederholungNaechste(ctx: Context, v: Verabredung) {
+        val anzahl = Speicher.wiederholungAnzahl(ctx)
+        if (anzahl <= 0) return
+        val nr = v.wiederholungen + 1
+        if (nr > anzahl + 1) return
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val zeitpunkt = System.currentTimeMillis() + Speicher.wiederholungAbstand(ctx) * 60_000L
+        val pi = wiederholungIntent(ctx, v.id, nr)
+        if (am.canScheduleExactAlarms()) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zeitpunkt, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, zeitpunkt, pi)
+        }
+    }
+
+    fun wiederholungAbbrechen(ctx: Context, id: Int) {
+        ctx.getSystemService(AlarmManager::class.java).cancel(wiederholungIntent(ctx, id, 0))
+    }
+
     fun abbrechen(ctx: Context, id: Int) {
         val am = ctx.getSystemService(AlarmManager::class.java)
         am.cancel(weckerIntent(ctx, id))
         am.cancel(rueckfrageIntent(ctx, id))
+        am.cancel(wiederholungIntent(ctx, id, 0))
+    }
+
+    /** Ein Intent je Verabredung; die Nummer steckt im Extra und wird beim Neuplanen ersetzt. */
+    private fun wiederholungIntent(ctx: Context, id: Int, nr: Int): PendingIntent {
+        val intent = Intent(ctx, AlarmEmpfaenger::class.java)
+            .setAction(WIEDERHOLUNG)
+            .putExtra(EXTRA_ID, id)
+            .putExtra(EXTRA_NR, nr)
+        return PendingIntent.getBroadcast(
+            ctx, Hinweis.code(id, 14), intent,
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
     }
 
     private fun weckerIntent(ctx: Context, id: Int): PendingIntent {

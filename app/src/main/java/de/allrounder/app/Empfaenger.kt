@@ -21,12 +21,35 @@ class AlarmEmpfaenger : BroadcastReceiver() {
             }
             return
         }
+        if (intent.action == Planer.WIEDERHOLUNG) {
+            erinnern(ctx, v, intent.getIntExtra(Planer.EXTRA_NR, 1))
+            return
+        }
         val verzoegerung = (System.currentTimeMillis() - v.geplantFuer) / 1000
         v.status = Status.AUSGELOEST
         v.alternativen = 0
+        v.wiederholungen = 0
         Speicher.sichern(ctx, v)
         Speicher.log(ctx, id, "ausgelöst, $verzoegerung s nach Plan")
         Hinweis.zeigen(ctx, v)
+        Planer.wiederholungNaechste(ctx, v)
+    }
+
+    /** Keine Antwort gekommen: begrenzt erinnern, danach still als unbekannt beenden. */
+    private fun erinnern(ctx: Context, v: Verabredung, nr: Int) {
+        if (v.status !in Status.OFFEN) return
+        val anzahl = Speicher.wiederholungAnzahl(ctx)
+        if (nr > anzahl) {
+            v.status = Status.KEINE_REAKTION
+            Speicher.sichern(ctx, v)
+            Speicher.log(ctx, v.id, "keine Reaktion nach $anzahl Erinnerungen, Hilfe endet (unbekannt)")
+            return
+        }
+        v.wiederholungen = nr
+        Speicher.sichern(ctx, v)
+        Speicher.log(ctx, v.id, "keine Reaktion, Erinnerung $nr von $anzahl")
+        Hinweis.zeigen(ctx, v, erinnerung = nr, von = anzahl)
+        Planer.wiederholungNaechste(ctx, v)
     }
 }
 
@@ -37,6 +60,7 @@ class AktionEmpfaenger : BroadcastReceiver() {
         val v = Speicher.finde(ctx, id) ?: return
         when (intent.action) {
             Hinweis.FANGE_AN -> {
+                Planer.wiederholungAbbrechen(ctx, id)
                 Hinweis.entfernen(ctx, id)
                 v.status = Status.FANGE_AN
                 Speicher.sichern(ctx, v)
@@ -48,9 +72,12 @@ class AktionEmpfaenger : BroadcastReceiver() {
                 v.status = Status.ANDERS
                 Speicher.sichern(ctx, v)
                 Speicher.log(ctx, id, "Antwort: Anders, zeige Vorschlag ${v.alternativen}")
+                Planer.wiederholungAbbrechen(ctx, id)
                 Hinweis.zeigen(ctx, v)
+                Planer.wiederholungNaechste(ctx, v)
             }
             Hinweis.NICHT_JETZT -> {
+                Planer.wiederholungAbbrechen(ctx, id)
                 Hinweis.entfernen(ctx, id)
                 v.status = Status.NICHT_JETZT
                 Speicher.sichern(ctx, v)
@@ -63,7 +90,9 @@ class AktionEmpfaenger : BroadcastReceiver() {
                     geplantFuer = System.currentTimeMillis() + 60 * 60_000L,
                     status = Status.GEPLANT,
                     alternativen = 0,
+                    wiederholungen = 0,
                 )
+                Planer.wiederholungAbbrechen(ctx, id)
                 Speicher.sichern(ctx, neu)
                 Planer.planen(ctx, neu, "verschoben um 1 Stunde")
             }
@@ -87,7 +116,7 @@ class AktionEmpfaenger : BroadcastReceiver() {
                     v.status = Status.WEGGEWISCHT
                     Speicher.sichern(ctx, v)
                 }
-                Speicher.log(ctx, id, "weggewischt (zählt nicht als erledigt)")
+                Speicher.log(ctx, id, "weggewischt (zählt nicht als erledigt, Erinnerung läuft weiter)")
             }
         }
     }
@@ -119,6 +148,7 @@ class StartEmpfaenger : BroadcastReceiver() {
                 Speicher.sichern(ctx, v)
                 Speicher.log(ctx, v.id, "verpasst ($grund), wird jetzt verspätet gezeigt")
                 Hinweis.zeigen(ctx, v, verspaetet = true)
+                Planer.wiederholungNaechste(ctx, v)
             }
         }
     }

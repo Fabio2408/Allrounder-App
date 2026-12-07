@@ -1,6 +1,13 @@
 # Allrounder-App
 
-Alltags-Assistent. Aktueller Stand: **Version 0.2**, zum Ausprobieren im Alltag mit kleinen, harmlosen Dingen.
+Alltags-Assistent. Aktueller Stand: **Version 0.3**, zum Ausprobieren im Alltag mit kleinen, harmlosen Dingen.
+
+## Neu in Version 0.3
+
+- **Erinnern ohne Reaktion:** Kommt keine Antwort, erinnert die App begrenzt nach
+  (Standard 2× alle 10 Minuten, einstellbar von „aus“ bis 3×, Abstand 5 bis 15 Minuten).
+  Jede Antwort stoppt das sofort. Weggewischt zählt nicht als Antwort.
+  Danach endet die Hilfe still mit dem Status „keine Reaktion (unbekannt)“.
 
 ## Neu in Version 0.2
 
