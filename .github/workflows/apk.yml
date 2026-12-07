@@ -39,27 +39,35 @@ jobs:
       - name: APK bauen
         run: gradle assembleRelease --stacktrace --no-daemon
 
-      - name: APK umbenennen
-        run: cp app/build/outputs/apk/release/app-release.apk allrounder.apk
+      - name: APK mit Versionsnummer benennen
+        id: ver
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          VERSION=$("$BT/aapt2" dump badging app/build/outputs/apk/release/app-release.apk | sed -n "s/.*versionName='\([^']*\)'.*/\1/p")
+          DATEI="allrounder-$VERSION.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$DATEI"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "datei=$DATEI" >> "$GITHUB_OUTPUT"
+          echo "BT=$BT" >> "$GITHUB_ENV"
 
       - name: APK prüfen
         run: |
-          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          INFO=$("$BT/aapt2" dump badging allrounder.apk | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label|launchable)" ; "$BT/apksigner" verify --print-certs allrounder.apk | grep -E "DN|SHA-256" ; ls -l allrounder.apk)
+          DATEI="${{ steps.ver.outputs.datei }}"
+          INFO=$("$BT/aapt2" dump badging "$DATEI" | grep -E "^(package|sdkVersion|targetSdkVersion|uses-permission|application-label|launchable)" ; "$BT/apksigner" verify --print-certs "$DATEI" | grep -E "DN|SHA-256" ; ls -l "$DATEI")
           echo "$INFO"
           echo "::notice title=APK-Pruefung::$(echo "$INFO" | sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g')"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: allrounder
-          path: allrounder.apk
+          name: allrounder-${{ steps.ver.outputs.version }}
+          path: ${{ steps.ver.outputs.datei }}
 
       - name: Als Download veröffentlichen
         if: steps.key.outputs.signed == 'true'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: app-${{ github.run_number }}
-          name: Allrounder fürs Handy (Version 0.3.${{ github.run_number }})
-          body: Version 0.3 zum Ausprobieren im Alltag. Installation direkt auf dem Handy, siehe README.
-          files: allrounder.apk
+          tag_name: app-${{ steps.ver.outputs.version }}
+          name: Allrounder fürs Handy (Version ${{ steps.ver.outputs.version }})
+          body: Installation direkt auf dem Handy, siehe README.
+          files: ${{ steps.ver.outputs.datei }}
           make_latest: true

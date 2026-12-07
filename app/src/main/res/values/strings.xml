@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kurz_festhaengen">Ich hänge fest</string>
+    <string name="lang_festhaengen">Ich hänge fest</string>
+    <string name="kurz_laeuft">Läuft gerade</string>
+    <string name="lang_laeuft">Läuft gerade eintragen</string>
+</resources>

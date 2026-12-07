@@ -26,6 +26,8 @@ object Hinweis {
     const val GEHOLFEN = "de.allrounder.app.GEHOLFEN"
     const val TEILWEISE = "de.allrounder.app.TEILWEISE"
     const val NICHT_GEHOLFEN = "de.allrounder.app.NICHT_GEHOLFEN"
+    const val ERLEDIGT = "de.allrounder.app.ERLEDIGT"
+    const val LAEUFT_NOCH = "de.allrounder.app.LAEUFT_NOCH"
 
     /** Nach so vielen Alternativen hört „Anders“ auf. */
     const val MAX_ALTERNATIVEN = 2
@@ -45,6 +47,20 @@ object Hinweis {
         "Bereitlegen: Leg nur hin, was du für „%s“ brauchst.",
     )
 
+    /** Erste Hilfe ohne Einrichtung, wenn beim Festhängen keine Aufgabe bekannt ist. */
+    private val ALLGEMEIN = listOf(
+        "Stell einen Timer auf 2 Minuten und fang nur für diese 2 Minuten an.",
+        "Schreib in einem Wort auf, was du eigentlich anfangen wolltest.",
+        "Leg das Handy weg und nimm das erste Ding in die Hand, das du dafür brauchst.",
+        "Wechsle kurz den Ort, anderes Zimmer oder anderer Stuhl, dann neu ansetzen.",
+        "Steh auf und geh einmal durchs Zimmer. Mehr nicht.",
+        "Trink ein Glas Wasser, dann entscheide neu.",
+    )
+
+    /** Wie ein Eintrag in Texten genannt wird. */
+    fun bezeichnung(v: Verabredung): String =
+        if (v.text.isEmpty()) "die Hilfe beim Festhängen" else "„${v.text}“"
+
     /** Hauptbenachrichtigung nutzt die Verabredungs-ID, Nachfragen eigene Bereiche. */
     fun nachfrageId(id: Int) = 100_000 + id
     fun rueckfrageId(id: Int) = 200_000 + id
@@ -52,10 +68,14 @@ object Hinweis {
     /** Eindeutige Request-Codes, getrennt von den Codes aus Version 0.1. */
     fun code(id: Int, nr: Int) = 1_000_000 + id * 20 + nr
 
-    fun vorschlag(v: Verabredung): String {
-        if (v.alternativen !in 1..MAX_ALTERNATIVEN) return v.text
-        val index = (v.id + v.alternativen - 1) % STRATEGIEN.size
-        return STRATEGIEN[index].format(v.text)
+    fun vorschlag(v: Verabredung): String = when (v.art) {
+        Art.LAEUFT -> "${v.text}: Ist es fertig?"
+        Art.FESTHAENGEN ->
+            if (v.text.isEmpty()) ALLGEMEIN[(v.id + v.alternativen) % ALLGEMEIN.size]
+            else STRATEGIEN[(v.id + v.alternativen) % STRATEGIEN.size].format(v.text)
+        else ->
+            if (v.alternativen !in 1..MAX_ALTERNATIVEN) v.text
+            else STRATEGIEN[(v.id + v.alternativen - 1) % STRATEGIEN.size].format(v.text)
     }
 
     fun kanalAnlegen(ctx: Context) {
@@ -76,10 +96,15 @@ object Hinweis {
         kanalAnlegen(ctx)
         val nm = ctx.getSystemService(NotificationManager::class.java)
         val text = vorschlag(v)
-        val titel = when {
-            erinnerung > 0 -> "Erinnerung $erinnerung von $von"
-            verspaetet -> "Verabredung (verspätet)"
+        val grundTitel = when (v.art) {
+            Art.LAEUFT -> "Läuft gerade"
+            Art.FESTHAENGEN -> "Ich hänge fest"
             else -> "Verabredung"
+        }
+        val titel = when {
+            erinnerung > 0 -> "Erinnerung $erinnerung von $von · $grundTitel"
+            verspaetet -> "$grundTitel (verspätet)"
+            else -> grundTitel
         }
 
         val builder = Notification.Builder(ctx, KANAL)
@@ -90,9 +115,14 @@ object Hinweis {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setContentIntent(appOeffnen(ctx))
             .setDeleteIntent(aktion(ctx, v.id, WEGGEWISCHT, 4))
-            .addAction(knopf(ctx, v.id, FANGE_AN, "Fange an", 1))
-        if (v.alternativen < MAX_ALTERNATIVEN) {
-            builder.addAction(knopf(ctx, v.id, ANDERS, "Anders", 2))
+        if (v.art == Art.LAEUFT) {
+            builder.addAction(knopf(ctx, v.id, ERLEDIGT, "Erledigt", 8))
+            builder.addAction(knopf(ctx, v.id, LAEUFT_NOCH, "Läuft noch", 9))
+        } else {
+            builder.addAction(knopf(ctx, v.id, FANGE_AN, "Fange an", 1))
+            if (v.alternativen < MAX_ALTERNATIVEN) {
+                builder.addAction(knopf(ctx, v.id, ANDERS, "Anders", 2))
+            }
         }
         builder.addAction(knopf(ctx, v.id, NICHT_JETZT, "Nicht jetzt", 3))
 
@@ -117,8 +147,8 @@ object Hinweis {
         val builder = Notification.Builder(ctx, KANAL_LEISE)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("Hilfe beendet")
-            .setContentText("Wenn du magst: Wie geht es mit „${v.text}“ weiter?")
-            .setStyle(Notification.BigTextStyle().bigText("Wenn du magst: Wie geht es mit „${v.text}“ weiter? Du musst nichts entscheiden."))
+            .setContentText("Wenn du magst: Wie geht es mit ${bezeichnung(v)} weiter?")
+            .setStyle(Notification.BigTextStyle().bigText("Wenn du magst: Wie geht es mit ${bezeichnung(v)} weiter? Du musst nichts entscheiden."))
             .setAutoCancel(true)
             .setTimeoutAfter(NACHFRAGE_DAUER)
             .addAction(knopf(ctx, v.id, SPAETER, "In 1 Std.", 5))
@@ -133,8 +163,8 @@ object Hinweis {
         val builder = Notification.Builder(ctx, KANAL_LEISE)
             .setSmallIcon(android.R.drawable.ic_popup_reminder)
             .setContentTitle("Kurze Rückfrage, freiwillig")
-            .setContentText("Hat die Verabredung „${v.text}“ geholfen?")
-            .setStyle(Notification.BigTextStyle().bigText("Hat die Verabredung „${v.text}“ geholfen? Überspringen ist in Ordnung."))
+            .setContentText("Hat ${bezeichnung(v)} geholfen?")
+            .setStyle(Notification.BigTextStyle().bigText("Hat ${bezeichnung(v)} geholfen? Überspringen ist in Ordnung."))
             .setAutoCancel(true)
             .setTimeoutAfter(RUECKFRAGE_DAUER)
             .addAction(knopf(ctx, v.id, GEHOLFEN, "Geholfen", 11))

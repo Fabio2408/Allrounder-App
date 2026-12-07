@@ -21,10 +21,15 @@ import android.widget.Toast
 import java.util.Calendar
 
 /**
- * Version 0.3: Verabredungen für den Alltag, mit begrenzter Erinnerung ohne Reaktion.
+ * Version 0.4: Verabredungen, „Ich hänge fest“ und „Läuft gerade“, mit begrenzter Erinnerung ohne Reaktion.
  * In einem guten Moment festlegen, wann welche erste Handlung kommt.
  */
 class MainActivity : Activity() {
+
+    companion object {
+        const val AKTION_FESTHAENGEN = "de.allrounder.app.FESTHAENGEN"
+        const val AKTION_LAEUFT = "de.allrounder.app.LAEUFT_GERADE"
+    }
 
     private lateinit var einstellungen: TextView
     private lateinit var eingabe: EditText
@@ -32,6 +37,8 @@ class MainActivity : Activity() {
     private lateinit var bilanz: TextView
     private lateinit var protokoll: TextView
     private lateinit var wiederholungKnopf: Button
+    private lateinit var warnung: TextView
+    private lateinit var laeuftEingabe: EditText
     private var abstand = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -44,17 +51,60 @@ class MainActivity : Activity() {
             setPadding(abstand, abstand, abstand, abstand)
         }
 
-        inhalt.addView(text("Allrounder · Version 0.3", 22f, fett = true))
+        inhalt.addView(text("Allrounder · Version 0.4", 22f, fett = true))
+        warnung = text("", 14f).apply { setTextColor(0xFFC62828.toInt()) }
+        inhalt.addView(warnung)
+
+        // Ich hänge fest: ganz oben, ein Tipp
+        inhalt.addView(knopf("Ich hänge fest") { festhaengen() }.apply {
+            textSize = 20f
+            setPadding(abstand, abstand, abstand, abstand)
+        })
         inhalt.addView(
             text(
-                "Leg in einem guten Moment fest, wann du womit anfangen willst. " +
-                    "Zur Zeit kommt ein Hinweis mit „Fange an“, „Anders“ und „Nicht jetzt“. " +
-                    "Nur für kleine Dinge ausprobieren, die du selbst wählst.",
-                14f
+                "Geht auch ohne App: Kachel „Ich hänge fest“ in den Schnelleinstellungen hinzufügen " +
+                    "oder das App-Symbol lange drücken.",
+                13f
             )
         )
 
-        inhalt.addView(ueberschrift("1. Einstellungen", abstand))
+        // Verabredung
+        inhalt.addView(ueberschrift("Verabredung", abstand))
+        inhalt.addView(text("In einem guten Moment festlegen, wann du womit anfangen willst.", 13f))
+        eingabe = EditText(this).apply {
+            hint = "Erste Handlung, z. B. Wäschekorb ins Bad tragen"
+        }
+        inhalt.addView(eingabe)
+        inhalt.addView(knopf("In 30 Minuten") { neu(System.currentTimeMillis() + 30 * 60_000L) })
+        inhalt.addView(knopf("In 1 Stunde") { neu(System.currentTimeMillis() + 60 * 60_000L) })
+        inhalt.addView(knopf("Uhrzeit wählen") { uhrzeitWaehlen { neu(it) } })
+        inhalt.addView(knopf("Test: sofort zeigen") { neu(System.currentTimeMillis(), sofort = true) })
+        inhalt.addView(knopf("Test: in 1 Minute") { neu(System.currentTimeMillis() + 60_000L) })
+
+        // Läuft gerade
+        inhalt.addView(ueberschrift("Läuft gerade", abstand))
+        inhalt.addView(text("Etwas angefangen, das von selbst weiterläuft? Die App fragt nach, ob es fertig ist.", 13f))
+        laeuftEingabe = EditText(this).apply {
+            hint = "Was läuft? z. B. Waschmaschine"
+        }
+        inhalt.addView(laeuftEingabe)
+        inhalt.addView(knopf("Fertig in 30 Minuten") { laeuftStarten(System.currentTimeMillis() + 30 * 60_000L) })
+        inhalt.addView(knopf("Fertig in 1 Stunde") { laeuftStarten(System.currentTimeMillis() + 60 * 60_000L) })
+        inhalt.addView(knopf("Fertig in 2 Stunden") { laeuftStarten(System.currentTimeMillis() + 120 * 60_000L) })
+        inhalt.addView(knopf("Ende wählen") { uhrzeitWaehlen { laeuftStarten(it) } })
+
+        // Einträge
+        inhalt.addView(ueberschrift("Deine Einträge", abstand))
+        inhalt.addView(text("Antippen, um Text oder Zeit zu ändern oder zu löschen.", 13f))
+        liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        inhalt.addView(liste)
+
+        inhalt.addView(ueberschrift("Rückmeldungen", abstand))
+        bilanz = text("", 14f)
+        inhalt.addView(bilanz)
+
+        // Einstellungen
+        inhalt.addView(ueberschrift("Einstellungen", abstand))
         einstellungen = text("", 15f)
         inhalt.addView(einstellungen)
         inhalt.addView(knopf("Benachrichtigungen erlauben") {
@@ -76,26 +126,8 @@ class MainActivity : Activity() {
             )
         )
 
-        inhalt.addView(ueberschrift("2. Verabredung", abstand))
-        eingabe = EditText(this).apply {
-            hint = "Erste Handlung, z. B. Wäschekorb ins Bad tragen"
-        }
-        inhalt.addView(eingabe)
-        inhalt.addView(knopf("In 30 Minuten") { neu(System.currentTimeMillis() + 30 * 60_000L) })
-        inhalt.addView(knopf("In 1 Stunde") { neu(System.currentTimeMillis() + 60 * 60_000L) })
-        inhalt.addView(knopf("Uhrzeit wählen") { uhrzeitWaehlen() })
-        inhalt.addView(knopf("Test: sofort zeigen") { neu(System.currentTimeMillis(), sofort = true) })
-        inhalt.addView(knopf("Test: in 1 Minute") { neu(System.currentTimeMillis() + 60_000L) })
-        inhalt.addView(ueberschrift("Deine Verabredungen", abstand))
-        inhalt.addView(text("Antippen, um Text oder Zeit zu ändern oder zu löschen.", 13f))
-        liste = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        inhalt.addView(liste)
-
-        inhalt.addView(ueberschrift("Rückmeldungen", abstand))
-        bilanz = text("", 14f)
-        inhalt.addView(bilanz)
-
-        inhalt.addView(ueberschrift("3. Protokoll", abstand))
+        // Protokoll
+        inhalt.addView(ueberschrift("Protokoll", abstand))
         inhalt.addView(knopf("Aktualisieren") { aktualisieren() })
         inhalt.addView(knopf("Protokoll teilen") { teilen() })
         inhalt.addView(knopf("Alle Daten löschen") { loeschenFragen() })
@@ -106,6 +138,50 @@ class MainActivity : Activity() {
         inhalt.addView(protokoll)
 
         setContentView(ScrollView(this).apply { addView(inhalt) })
+        if (savedInstanceState == null) verknuepfungAusfuehren(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        verknuepfungAusfuehren(intent)
+    }
+
+    /** App-Verknüpfungen (App-Symbol lange drücken). */
+    private fun verknuepfungAusfuehren(intent: Intent?) {
+        when (intent?.action) {
+            AKTION_FESTHAENGEN -> festhaengen()
+            AKTION_LAEUFT -> laeuftEingabe.requestFocus()
+        }
+    }
+
+    private fun festhaengen() {
+        Festhaengen.starten(this)
+        Toast.makeText(this, "Hilfe kommt als Benachrichtigung", Toast.LENGTH_SHORT).show()
+        aktualisieren()
+    }
+
+    private fun laeuftStarten(ende: Long) {
+        val was = laeuftEingabe.text.toString().trim()
+        if (was.isEmpty()) {
+            Toast.makeText(this, "Bitte kurz eintragen, was läuft", Toast.LENGTH_SHORT).show()
+            laeuftEingabe.requestFocus()
+            return
+        }
+        val v = Verabredung(
+            id = Speicher.naechsteId(this),
+            text = was,
+            geplantFuer = ende,
+            status = Status.GEPLANT,
+            alternativen = 0,
+            art = Art.LAEUFT,
+        )
+        Speicher.sichern(this, v)
+        Speicher.log(this, v.id, "Läuft gerade: „$was“")
+        Planer.planen(this, v, "Nachfrage geplant")
+        laeuftEingabe.setText("")
+        Toast.makeText(this, "Ich frage um ${Zeit.uhr(ende)} nach", Toast.LENGTH_LONG).show()
+        aktualisieren()
     }
 
     override fun onResume() {
@@ -140,14 +216,14 @@ class MainActivity : Activity() {
             val hinweis = if (v.exakt) {
                 "Geplant für ${Zeit.text(zeitpunkt)}"
             } else {
-                "Nur ungenau geplant: Exakte Wecker sind nicht erlaubt (siehe 1. Einstellungen)"
+                "Nur ungenau geplant: Exakte Wecker sind nicht erlaubt (siehe Einstellungen)"
             }
             Toast.makeText(this, hinweis, Toast.LENGTH_LONG).show()
         }
         aktualisieren()
     }
 
-    private fun uhrzeitWaehlen() {
+    private fun uhrzeitWaehlen(gewaehlt: (Long) -> Unit) {
         val jetzt = Calendar.getInstance()
         TimePickerDialog(
             this,
@@ -159,7 +235,7 @@ class MainActivity : Activity() {
                     set(Calendar.MILLISECOND, 0)
                     if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
                 }
-                neu(ziel.timeInMillis)
+                gewaehlt(ziel.timeInMillis)
             },
             jetzt.get(Calendar.HOUR_OF_DAY),
             jetzt.get(Calendar.MINUTE),
@@ -171,11 +247,13 @@ class MainActivity : Activity() {
         val nm = getSystemService(NotificationManager::class.java)
         val am = getSystemService(AlarmManager::class.java)
         val pm = getSystemService(PowerManager::class.java)
-        einstellungen.text = listOf(
-            zeile("Benachrichtigungen erlaubt", nm.areNotificationsEnabled()),
-            zeile("Exakte Wecker erlaubt", am.canScheduleExactAlarms()),
-            zeile("Von Akku-Optimierung ausgenommen", pm.isIgnoringBatteryOptimizations(packageName)),
-        ).joinToString("\n")
+        val pruefungen = listOf(
+            "Benachrichtigungen erlaubt" to nm.areNotificationsEnabled(),
+            "Exakte Wecker erlaubt" to am.canScheduleExactAlarms(),
+            "Von Akku-Optimierung ausgenommen" to pm.isIgnoringBatteryOptimizations(packageName),
+        )
+        einstellungen.text = pruefungen.joinToString("\n") { (name, ok) -> zeile(name, ok) }
+        warnung.text = if (pruefungen.all { it.second }) "" else "⚠ Einstellungen unvollständig, siehe unten unter „Einstellungen“."
         wiederholungKnopf.text = "Erinnern ohne Reaktion: " + wiederholungText(
             Speicher.wiederholungAnzahl(this), Speicher.wiederholungAbstand(this)
         )
@@ -184,11 +262,22 @@ class MainActivity : Activity() {
         val verabredungen = alle.sortedByDescending { it.geplantFuer }.take(15)
         liste.removeAllViews()
         if (verabredungen.isEmpty()) {
-            liste.addView(text("Noch keine Verabredung.", 14f))
+            liste.addView(text("Noch keine Einträge.", 14f))
         }
         for (v in verabredungen) {
             val rueck = if (v.rueckmeldung.isEmpty()) "" else "  · ${v.rueckmeldung}"
-            val zeile = text("${Zeit.text(v.geplantFuer)}  ${v.status}$rueck\n${v.text}  ›", 15f).apply {
+            val art = when (v.art) {
+                Art.LAEUFT -> "Läuft"
+                Art.FESTHAENGEN -> "Festhängen"
+                else -> "Verabredung"
+            }
+            val zustand = if (v.art == Art.LAEUFT && v.status == Status.GEPLANT) {
+                "läuft, Nachfrage um ${Zeit.uhr(v.geplantFuer)}"
+            } else {
+                v.status
+            }
+            val inhaltText = v.text.ifEmpty { "(allgemein)" }
+            val zeile = text("${Zeit.text(v.geplantFuer)} · $art · $zustand$rueck\n$inhaltText  ›", 15f).apply {
                 setPadding(0, abstand / 2, 0, abstand / 2)
                 setBackgroundResource(android.R.drawable.list_selector_background)
                 setOnClickListener { bearbeiten(v) }
@@ -201,7 +290,9 @@ class MainActivity : Activity() {
             "Nicht geholfen: ${anzahl(Rueckmeldung.NICHT_GEHOLFEN)}\n" +
             "„Fange an“ ohne Rückmeldung: $ohne (zählt als unbekannt)\n" +
             "Nicht jetzt: ${alle.count { it.status == Status.NICHT_JETZT || it.status == Status.HEUTE_NICHT || it.status == Status.NICHT_MEHR }}\n" +
-            "Ohne Reaktion (unbekannt): ${alle.count { it.status == Status.KEINE_REAKTION }}"
+            "Ohne Reaktion (unbekannt): ${alle.count { it.status == Status.KEINE_REAKTION }}\n" +
+            "Ich hänge fest genutzt: ${alle.count { it.art == Art.FESTHAENGEN }} · " +
+            "Läuft gerade erledigt: ${alle.count { it.art == Art.LAEUFT && it.status == Status.ERLEDIGT }}"
         protokoll.text = Speicher.protokollText(this).ifEmpty { "Noch keine Einträge." }
     }
 

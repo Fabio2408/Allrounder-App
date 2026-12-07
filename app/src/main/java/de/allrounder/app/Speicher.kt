@@ -17,7 +17,15 @@ data class Verabredung(
     var rueckmeldung: String = "",
     var exakt: Boolean = false,
     var wiederholungen: Int = 0,
+    var art: String = Art.VERABREDUNG,
 )
+
+/** Verabredung (vorab geplant), Festhängen (spontan angefordert) oder ein laufender Vorgang. */
+object Art {
+    const val VERABREDUNG = "verabredung"
+    const val FESTHAENGEN = "festhaengen"
+    const val LAEUFT = "laeuft"
+}
 
 object Status {
     const val GEPLANT = "geplant"
@@ -30,6 +38,7 @@ object Status {
     const val WEGGEWISCHT = "weggewischt"
     const val VERPASST = "unbekannt (verpasst)"
     const val KEINE_REAKTION = "keine Reaktion (unbekannt)"
+    const val ERLEDIGT = "erledigt (selbst gemeldet)"
 
     /** Noch keine Antwort: Hier darf erinnert werden. */
     val OFFEN = setOf(AUSGELOEST, ANDERS, WEGGEWISCHT, VERPASST)
@@ -43,7 +52,9 @@ object Rueckmeldung {
 
 object Zeit {
     private val format = SimpleDateFormat("dd.MM. HH:mm:ss", Locale.GERMANY)
+    private val uhrFormat = SimpleDateFormat("HH:mm", Locale.GERMANY)
     fun text(millis: Long): String = synchronized(format) { format.format(Date(millis)) }
+    fun uhr(millis: Long): String = synchronized(uhrFormat) { uhrFormat.format(Date(millis)) }
 }
 
 /** Alles bleibt lokal auf dem Handy. Die App hat keine Internet-Berechtigung. */
@@ -86,6 +97,7 @@ object Speicher {
                     rueckmeldung = o.optString("rueckmeldung", ""),
                     exakt = o.optBoolean("exakt", false),
                     wiederholungen = o.optInt("wiederholungen", 0),
+                    art = o.optString("art", Art.VERABREDUNG),
                 )
             )
         }
@@ -122,6 +134,7 @@ object Speicher {
                     .put("rueckmeldung", e.rueckmeldung)
                     .put("exakt", e.exakt)
                     .put("wiederholungen", e.wiederholungen)
+                    .put("art", e.art)
             )
         }
         prefs(ctx).edit().putString(VERABREDUNGEN, arr.toString()).commit()

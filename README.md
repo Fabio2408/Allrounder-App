@@ -1,6 +1,15 @@
 # Allrounder-App
 
-Alltags-Assistent. Aktueller Stand: **Version 0.3**, zum Ausprobieren im Alltag mit kleinen, harmlosen Dingen.
+Alltags-Assistent. Aktueller Stand: **Version 0.4**, zum Ausprobieren im Alltag mit kleinen, harmlosen Dingen.
+
+## Neu in Version 0.4
+
+- **Ich hänge fest:** großer Knopf oben in der App, Kachel in den Schnelleinstellungen und App-Verknüpfung
+  (App-Symbol lange drücken). Bezieht sich auf die zuletzt offene Verabredung der letzten 12 Stunden,
+  sonst kommen allgemeine erste Schritte. Antworten wie bei Verabredungen.
+- **Läuft gerade:** Eintragen, was von selbst weiterläuft (z. B. Waschmaschine), und wann es fertig ist.
+  Dann fragt die App nach: **Erledigt**, **Läuft noch** (neue Nachfrage in 15 Minuten) oder **Nicht jetzt**.
+- **APK mit Versionsnummer:** Die Datei heißt jetzt z. B. `allrounder-0.4.9.apk`.
 
 ## Neu in Version 0.3
 
@@ -38,7 +47,8 @@ Alle Daten bleiben auf dem Handy. Die App hat keine Internet-Berechtigung.
 
 ## Installieren (direkt auf dem Handy)
 
-1. Auf dem Handy die neueste APK laden: [allrounder.apk](https://github.com/Fabio2408/Allrounder-App/releases/latest/download/allrounder.apk)
+1. Auf dem Handy die [neueste Version](https://github.com/Fabio2408/Allrounder-App/releases/latest) öffnen
+   und unter „Assets“ die Datei `allrounder-<Version>.apk` laden.
 2. Die geladene Datei antippen. Beim ersten Mal dem Browser erlauben, unbekannte Apps zu installieren.
 3. In der App unter „1. Einstellungen“ alle drei Punkte auf ✓ bringen.
 

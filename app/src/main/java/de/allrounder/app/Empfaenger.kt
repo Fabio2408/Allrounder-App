@@ -108,6 +108,24 @@ class AktionEmpfaenger : BroadcastReceiver() {
                 Speicher.sichern(ctx, v)
                 Speicher.log(ctx, id, "Nicht mehr verfolgen")
             }
+            Hinweis.ERLEDIGT -> {
+                Planer.wiederholungAbbrechen(ctx, id)
+                Hinweis.entfernen(ctx, id)
+                v.status = Status.ERLEDIGT
+                Speicher.sichern(ctx, v)
+                Speicher.log(ctx, id, "Antwort: Erledigt (selbst gemeldet)")
+            }
+            Hinweis.LAEUFT_NOCH -> {
+                Planer.wiederholungAbbrechen(ctx, id)
+                Hinweis.entfernen(ctx, id)
+                val neu = v.copy(
+                    geplantFuer = System.currentTimeMillis() + 15 * 60_000L,
+                    status = Status.GEPLANT,
+                    wiederholungen = 0,
+                )
+                Speicher.sichern(ctx, neu)
+                Planer.planen(ctx, neu, "Antwort: Läuft noch, neue Nachfrage")
+            }
             Hinweis.GEHOLFEN -> rueckmelden(ctx, v, Rueckmeldung.GEHOLFEN)
             Hinweis.TEILWEISE -> rueckmelden(ctx, v, Rueckmeldung.TEILWEISE)
             Hinweis.NICHT_GEHOLFEN -> rueckmelden(ctx, v, Rueckmeldung.NICHT_GEHOLFEN)

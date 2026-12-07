@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="festhaengen"
+        android:shortcutLongLabel="@string/lang_festhaengen"
+        android:shortcutShortLabel="@string/kurz_festhaengen">
+        <intent
+            android:action="de.allrounder.app.FESTHAENGEN"
+            android:targetClass="de.allrounder.app.MainActivity"
+            android:targetPackage="de.allrounder.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:shortcutId="laeuft"
+        android:shortcutLongLabel="@string/lang_laeuft"
+        android:shortcutShortLabel="@string/kurz_laeuft">
+        <intent
+            android:action="de.allrounder.app.LAEUFT_GERADE"
+            android:targetClass="de.allrounder.app.MainActivity"
+            android:targetPackage="de.allrounder.app" />
+    </shortcut>
+</shortcuts>
