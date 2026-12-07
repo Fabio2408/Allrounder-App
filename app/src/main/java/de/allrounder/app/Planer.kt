@@ -16,13 +16,28 @@ object Planer {
         val pi = weckerIntent(ctx, v.id)
         if (am.canScheduleExactAlarms()) {
             am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, v.geplantFuer, pi)
+            v.exakt = true
             Speicher.log(ctx, v.id, "$grund (exakt) für ${Zeit.text(v.geplantFuer)}")
         } else {
             am.setWindow(AlarmManager.RTC_WAKEUP, v.geplantFuer, UNGENAU_FENSTER, pi)
+            v.exakt = false
             Speicher.log(
                 ctx, v.id,
                 "$grund (ungenau, bis 10 Min. später, weil exakte Wecker nicht erlaubt sind) für ${Zeit.text(v.geplantFuer)}"
             )
+        }
+        Speicher.sichern(ctx, v)
+    }
+
+    /** Ungenau geplante Verabredungen auf exakt umstellen, sobald die Erlaubnis da ist. */
+    fun ungenaueNachziehen(ctx: Context) {
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        if (!am.canScheduleExactAlarms()) return
+        val jetzt = System.currentTimeMillis()
+        for (v in Speicher.alle(ctx)) {
+            if (v.status == Status.GEPLANT && !v.exakt && v.geplantFuer > jetzt) {
+                planen(ctx, v, "neu geplant, jetzt mit exaktem Wecker")
+            }
         }
     }
 

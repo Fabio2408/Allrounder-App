@@ -104,6 +104,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Planer.ungenaueNachziehen(this)
         aktualisieren()
     }
 
@@ -129,7 +130,12 @@ class MainActivity : Activity() {
             Hinweis.zeigen(this, v)
         } else {
             Planer.planen(this, v)
-            Toast.makeText(this, "Geplant für ${Zeit.text(zeitpunkt)}", Toast.LENGTH_SHORT).show()
+            val hinweis = if (v.exakt) {
+                "Geplant für ${Zeit.text(zeitpunkt)}"
+            } else {
+                "Nur ungenau geplant: Exakte Wecker sind nicht erlaubt (siehe 1. Einstellungen)"
+            }
+            Toast.makeText(this, hinweis, Toast.LENGTH_LONG).show()
         }
         aktualisieren()
     }

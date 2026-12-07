@@ -15,6 +15,7 @@ data class Verabredung(
     var status: String,
     var alternativen: Int,
     var rueckmeldung: String = "",
+    var exakt: Boolean = false,
 )
 
 object Status {
@@ -71,6 +72,7 @@ object Speicher {
                     status = o.getString("status"),
                     alternativen = o.optInt("alternativen", 0),
                     rueckmeldung = o.optString("rueckmeldung", ""),
+                    exakt = o.optBoolean("exakt", false),
                 )
             )
         }
@@ -95,6 +97,7 @@ object Speicher {
                     .put("status", e.status)
                     .put("alternativen", e.alternativen)
                     .put("rueckmeldung", e.rueckmeldung)
+                    .put("exakt", e.exakt)
             )
         }
         prefs(ctx).edit().putString(VERABREDUNGEN, arr.toString()).commit()
